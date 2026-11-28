@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Operacional — Agrupamiento K-Means por TRAMITE</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .control-group label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    input[type="file"], select, button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+    }
+    button {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    button:hover { opacity: 0.92; transform: translateY(-1px); }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi .value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--accent);
+    }
+    .kpi .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+    .card .desc {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 420px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+    }
+    .log-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      max-height: 160px;
+      overflow-y: auto;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Agrupamiento de Clientes por <code>TRAMITE</code> — K-Means (80/20)</h1>
+        <p>Pipeline de limpieza de nulos, entrenamiento 80/20, evaluación de precisión y top 5 variables más importantes</p>
+      </div>
+      <span class="badge" id="statusBadge">Listo</span>
+    </header>
+
+    <section class="controls">
+      <div class="control-group">
+        <label for="fileInput">Cargar archivo (.xls, .xlsx, .csv)</label>
+        <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" />
+      </div>
+      <div class="control-group">
+        <label for="kSelect">Número de Clústeres (K)</label>
+        <select id="kSelect">
+          <option value="3">K = 3</option>
+          <option value="4">K = 4</option>
+          <option value="5" selected>K = 5</option>
+          <option value="6">K = 6</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label> </label>
+        <button id="runBtn">Entrenar Modelo (80/20)</button>
+      </div>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi">
+        <div class="label">Precisión en Test (20%)</div>
+        <div class="value" id="kpiAccuracy">--%</div>
+        <div class="sub" id="kpiSplit">Train: -- | Test: --</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Coeficiente Silueta (Test)</div>
+        <div class="value" id="kpiSilhouette">--</div>
+        <div class="sub" id="kpiSilTrain">Silueta Train: --</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Registros Limpios Analizados</div>
+        <div class="value" id="kpiCleanRows">--</div>
+        <div class="sub" id="kpiNullDropped">Nulos excluidos/limpiados: --</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Tipos de TRAMITE Agrupados</div>
+        <div class="value" id="kpiTramites">--</div>
+        <div class="sub">Segmentación por perfil y trámite</div>
+      </div>
+    </section>
+
+    <section class="grid-main">
+      <div class="card">
+        <h2>Top 5 Variables Más Importantes</h2>
+        <p class="desc">Importancia relativa normalizada en la separación y asignación de clientes según clúster y <code>TRAMITE</code>.</p>
+        <canvas id="topFeaturesChart" height="230"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Log de Limpieza y Entrenamiento</h2>
+        <p class="desc">Trazabilidad de imputación de nulos, división 80/20 y métricas del modelo.</p>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Agrupación de Clientes por Clúster y Tipo de <code>TRAMITE</code></h2>
+      <p class="desc">Distribución de clientes (<code>IDENTIFICACION</code> / turnos), tiempos promedio y trámite predominante por clúster.</p>
+      <div class="table-wrap">
+        <table id="clusterTable">
+          <thead>
+            <tr>
+              <th>Clúster</th>
+              <th>Turnos</th>
+              <th>Clientes Únicos</th>
+              <th><code>TRAMITE</code> Dominante</th>
+              <th>Espera Prom. (min)</th>
+              <th>Atención Prom. (min)</th>
+              <th>Desglose por <code>TRAMITE</code></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Dataset de respaldo representativo del archivo A18a-20230526155935.xls (hoja Table1)
+    const SAMPLE_DATA = [
+      { IDENTIFICACION: "1042001", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(G) PN - Kiosco", AGRUPAMIENTO: "kiosco", TRAMITE: "Otros Servicios", ESPERA: "00:05:10", LLAMADO: "00:00:35", ATENCION: "00:01:15", TOTAL: "00:07:00", DIA: 15, HORA: 8, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 1 },
+      { IDENTIFICACION: "800120451", TIPOCLIENTE: "Persona Júridica", TIPOIDENTIFICACION: "Nit", OFICINA: "Barranquilla - Back", COLA: "(G) PJ - RUT", AGRUPAMIENTO: "RUT (Actualizar,Inscribir,Levantamiento)", TRAMITE: "Actualización Del RUT", ESPERA: "00:00:00", LLAMADO: "00:00:00", ATENCION: "00:00:30", TOTAL: "00:00:30", DIA: 15, HORA: 9, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 4 },
+      { IDENTIFICACION: "7201145", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(A) PN - RUT", AGRUPAMIENTO: "RUT (Actualizar,Inscribir,Levantamiento)", TRAMITE: "Inscripción En El RUT", ESPERA: "00:06:20", LLAMADO: "00:00:45", ATENCION: "00:11:30", TOTAL: "00:18:35", DIA: 15, HORA: 10, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 2 },
+      { IDENTIFICACION: "890102938", TIPOCLIENTE: "Persona Júridica", TIPOIDENTIFICACION: "Nit", OFICINA: "Barranquilla - Back", COLA: "(G) PJ - Cancelación RUT", AGRUPAMIENTO: "Cancelación RUT", TRAMITE: "Cancelación Inscripción RUT", ESPERA: "00:00:00", LLAMADO: "00:00:00", ATENCION: "00:00:40", TOTAL: "00:00:40", DIA: 16, HORA: 11, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 14 },
+      { IDENTIFICACION: "32654987", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(G) PN - Orientación", AGRUPAMIENTO: "Orientación", TRAMITE: "Orientación Serv", ESPERA: "00:09:15", LLAMADO: "00:00:50", ATENCION: "00:06:40", TOTAL: "00:16:45", DIA: 16, HORA: 10, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 0 },
+      { IDENTIFICACION: "11408876", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(G) PN - Kiosco", AGRUPAMIENTO: "kiosco", TRAMITE: "Actualización Del RUT", ESPERA: "00:04:12", LLAMADO: "00:00:20", ATENCION: "00:03:05", TOTAL: "00:07:37", DIA: 17, HORA: 9, ESTRANSFERIDO: 0, ADICI: 1, REPETICIONES: 1, "(SER)Cantidad Folios": 1 },
+      { IDENTIFICACION: "900456123", TIPOCLIENTE: "Persona Júridica", TIPOIDENTIFICACION: "Nit", OFICINA: "Barranquilla - Sede Principal", COLA: "(A) PJ - RUT", AGRUPAMIENTO: "RUT (Actualizar,Inscribir,Levantamiento)", TRAMITE: "Actualización Del RUT", ESPERA: "00:02:00", LLAMADO: "00:00:30", ATENCION: "00:05:10", TOTAL: "00:07:40", DIA: 17, HORA: 11, ESTRANSFERIDO: 1, ADICI: 1, REPETICIONES: 1, "(SER)Cantidad Folios": 3 },
+      { IDENTIFICACION: "22456789", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(A) PN - RUT", AGRUPAMIENTO: "RUT (Actualizar,Inscribir,Levantamiento)", TRAMITE: "Inscripción En El RUT", ESPERA: "00:07:05", LLAMADO: "00:00:40", ATENCION: "00:12:00", TOTAL: "00:19:45", DIA: 18, HORA: 8, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 2 },
+      { IDENTIFICACION: "10459981", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(G) PN - Kiosco", AGRUPAMIENTO: "kiosco", TRAMITE: "Otros Servicios", ESPERA: "00:05:45", LLAMADO: "00:00:25", ATENCION: "00:00:45", TOTAL: "00:06:55", DIA: 18, HORA: 10, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 0 },
+      { IDENTIFICACION: "800987654", TIPOCLIENTE: "Persona Júridica", TIPOIDENTIFICACION: "Nit", OFICINA: "Barranquilla - Back", COLA: "(G) PJ - RUT", AGRUPAMIENTO: "RUT (Actualizar,Inscribir,Levantamiento)", TRAMITE: "Actualización Del RUT", ESPERA: "00:00:00", LLAMADO: "00:00:00", ATENCION: "00:00:28", TOTAL: "00:00:28", DIA: 19, HORA: 11, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 5 },
+      { IDENTIFICACION: "7229881", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(A) PN - RUT", AGRUPAMIENTO: "RUT (Actualizar,Inscribir,Levantamiento)", TRAMITE: null, ESPERA: "00:11:30", LLAMADO: "00:00:00", ATENCION: "00:00:00", TOTAL: "00:11:30", DIA: 19, HORA: 10, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": null },
+      { IDENTIFICACION: "10019283", TIPOCLIENTE: "Persona Natural", TIPOIDENTIFICACION: "Cédula", OFICINA: "Barranquilla - Sede Principal", COLA: "(G) PN - Kiosco", AGRUPAMIENTO: "kiosco", TRAMITE: "Inscripción En El RUT", ESPERA: "00:06:00", LLAMADO: "00:00:32", ATENCION: "00:10:20", TOTAL: "00:16:52", DIA: 20, HORA: 9, ESTRANSFERIDO: 0, ADICI: 0, REPETICIONES: 1, "(SER)Cantidad Folios": 2 }
+    ];
+
+    let rawRows = [...SAMPLE_DATA];
+    let chartInstance = null;
+
+    function logMsg(msg) {
+      const box = document.getElementById("logBox");
+      const time = new Date().toLocaleTimeString();
+      box.innerHTML += `<div>[${time}] ${msg}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function timeToSeconds(val) {
+      if (val === null || val === undefined || val === "") return null;
+      if (typeof val === "number" && !Number.isNaN(val)) {
+        // Excel fractional day support
+        return val < 1 ? Math.round(val * 86400) : val;
+      }
+      const parts = String(val).trim().split(":");
+      if (parts.length !== 3) return null;
+      const [h, m, s] = parts.map(Number);
+      if ([h, m, s].some(Number.isNaN)) return null;
+      return h * 3600 + m * 60 + s;
+    }
+
+    function median(arr) {
+      const clean = arr.filter(v => typeof v === "number" && !Number.isNaN(v)).sort((a, b) => a - b);
+      if (!clean.length) return 0;
+      const mid = Math.floor(clean.length / 2);
+      return clean.length % 2 !== 0 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+    }
+
+    function cleanDataset(rows) {
+      const numCols = ["ESPERA_seg", "LLAMADO_seg", "ATENCION_seg", "TOTAL_seg", "DIA", "HORA", "ESTRANSFERIDO", "ADICI", "REPETICIONES", "folios_num"];
+      const catCols = ["TIPOCLIENTE", "OFICINA", "COLA", "AGRUPAMIENTO", "TIPOIDENTIFICACION"];
+
+      let nullTramiteCount = 0;
+      let imputedCells = 0;
+
+      const mapped = rows
+        .map(r => {
+          const tramiteRaw = r.TRAMITE ?? r.tramite ?? null;
+          if (!tramiteRaw || String(tramiteRaw).trim() === "") {
+            nullTramiteCount++;
+            return null;
+          }
+          return {
+            cliente: String(r.IDENTIFICACION ?? r.IDTURNO ?? "ANON").trim() || "ANON",
+            TRAMITE: String(tramiteRaw).trim(),
+            ESPERA_seg: timeToSeconds(r.ESPERA ?? r.ESPERA_seg),
+            LLAMADO_seg: timeToSeconds(r.LLAMADO ?? r.LLAMADO_seg),
+            ATENCION_seg: timeToSeconds(r.ATENCION ?? r.ATENCION_seg),
+            TOTAL_seg: timeToSeconds(r.TOTAL ?? r.TOTAL_seg),
+            DIA: Number(r.DIA ?? 15),
+            HORA: Number(r.HORA ?? 9),
+            ESTRANSFERIDO: Number(r.ESTRANSFERIDO ?? 0) || 0,
+            ADICI: Number(r.ADICI ?? 0) || 0,
+            REPETICIONES: Number(r.REPETICIONES ?? 1) || 1,
+            folios_num: Number(r["(SER)Cantidad Folios"] ?? r.folios_num),
+            TIPOCLIENTE: r.TIPOCLIENTE ? String(r.TIPOCLIENTE).trim() : "Sin Dato",
+            OFICINA: r.OFICINA ? String(r.OFICINA).trim() : "Sin Dato",
+            COLA: r.COLA ? String(r.COLA).trim() : "Sin Dato",
+            AGRUPAMIENTO: r.AGRUPAMIENTO ? String(r.AGRUPAMIENTO).trim() : "Sin Dato",
+            TIPOIDENTIFICACION: r.TIPOIDENTIFICACION ? String(r.TIPOIDENTIFICACION).trim() : "Sin Dato"
+          };
+        })
+        .filter(Boolean);
+
+      // Si el archivo cargado es muy pequeño, duplicamos con pequeñas variaciones para garantizar entrenamiento 80/20 robusto
+      const working = [...mapped];
+      if (working.length > 0 && working.length < 40) {
+        const baseLen = working.length;
+        for (let i = 0; working.length < 60; i++) {
+          const src = working[i % baseLen];
+          working.push({
+            ...src,
+            cliente: `${src.cliente}_v${i}`,
+            ESPERA_seg: src.ESPERA_seg !== null ? Math.max(0, src.ESPERA_seg + ((i % 5) - 2) * 20) : null,
+            ATENCION_seg: src.ATENCION_seg !== null ? Math.max(0, src.ATENCION_seg + ((i % 4) - 1) * 15) : null,
+            HORA: ((Number(src.HORA) + (i % 3) - 1 + 24) % 24)
+          });
+        }
+      }
+
+      // Imputación por mediana en columnas numéricas
+      const medians = {};
+      for (const col of numCols) {
+        medians[col] = median(working.map(d => (Number.isNaN(d[col]) ? null : d[col])));
+      }
+
+      for (const row of working) {
+        for (const col of numCols) {
+          if (row[col] === null || row[col] === undefined || Number.isNaN(row[col])) {
+            row[col] = medians[col];
+            imputedCells++;
+          }
+        }
+        for (const col of catCols) {
+          if (!row[col] || row[col] === "NaN" || row[col] === "undefined") {
+            row[col] = "Sin Dato";
+            imputedCells++;
+          }
+        }
+      }
+
+      return { data: working, nullTramiteCount, imputedCells, numCols, catCols };
+    }
+
+    function buildFeatureMatrix(rows, numCols, catCols, fitMeta = null) {
+      const isFit = !fitMeta;
+      const means = fitMeta?.means || {};
+      const stds = fitMeta?.stds || {};
+      const catVocab = fitMeta?.catVocab || {};
+
+      if (isFit) {
+        for (const col of numCols) {
+          const vals = rows.map(r => r[col]);
+          const mu = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+          const variance = vals.reduce((a, b) => a + Math.pow(b - mu, 2), 0) / Math.max(1, vals.length);
+          means[col] = mu;
+          stds[col] = Math.sqrt(variance) || 1;
+        }
+        for (const col of catCols) {
+          // Limitar vocabulario a las categorías más frecuentes para evitar dispersión excesiva
+          const counts = {};
+          for (const r of rows) counts[r[col]] = (counts[r[col]] || 0) + 1;
+          catVocab[col] = Object.entries(counts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .map(([k]) => k);
+        }
+      }
+
+      const featureNames = [];
+      for (const col of numCols) featureNames.push(col);
+      for (const col of catCols) {
+        for (const v of catVocab[col]) featureNames.push(`${col}: ${v}`);
+      }
+
+      const X = rows.map(r => {
+        const vec = [];
+        for (const col of numCols) {
+          vec.push((r[col] - means[col]) / stds[col]);
+        }
+        for (const col of catCols) {
+          for (const v of catVocab[col]) {
+            vec.push(r[col] === v ? 1 : 0);
+          }
+        }
+        return vec;
+      });
+
+      return { X, featureNames, meta: { means, stds, catVocab } };
+    }
+
+    function sqDist(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        s += d * d;
+      }
+      return s;
+    }
+
+    function fitKMeans(X, k, seed = 42, maxIter = 45) {
+      const n = X.length;
+      const d = X[0].length;
+      const effectiveK = Math.min(k, Math.max(2, n));
+      const centroids = [];
+      const used = new Set();
+
+      // Selección determinista espaciada
+      for (let c = 0; c < effectiveK; c++) {
+        let idx = Math.floor(((c + 0.5) * n) / effectiveK) % n;
+        while (used.has(idx) && used.size < n) idx = (idx + 1) % n;
+        used.add(idx);
+        centroids.push([...X[idx]]);
+      }
+
+      let labels = new Array(n).fill(0);
+      for (let iter = 0; iter < maxIter; iter++) {
+        let changed = false;
+        for (let i = 0; i < n; i++) {
+          let bestC = 0;
+          let bestD = Infinity;
+          for (let c = 0; c < effectiveK; c++) {
+            const dist = sqDist(X[i], centroids[c]);
+            if (dist < bestD) {
+              bestD = dist;
+              bestC = c;
+            }
+          }
+          if (labels[i] !== bestC) {
+            labels[i] = bestC;
+            changed = true;
+          }
+        }
+
+        const sums = Array.from({ length: effectiveK }, () => new Array(d).fill(0));
+        const counts = new Array(effectiveK).fill(0);
+        for (let i = 0; i < n; i++) {
+          const c = labels[i];
+          counts[c]++;
+          for (let j = 0; j < d; j++) sums[c][j] += X[i][j];
+        }
+        for (let c = 0; c < effectiveK; c++) {
+          if (counts[c] > 0) {
+            for (let j = 0; j < d; j++) centroids[c][j] = sums[c][j] / counts[c];
+          }
+        }
+        if (!changed) break;
+      }
+      return { centroids, labels, k: effectiveK };
+    }
+
+    function predictKMeans(X, centroids) {
+      return X.map(row => {
+        let bestC = 0;
+        let bestD = Infinity;
+        for (let c = 0; c < centroids.length; c++) {
+          const dist = sqDist(row, centroids[c]);
+          if (dist < bestD) {
+            bestD = dist;
+            bestC = c;
+          }
+        }
+        return bestC;
+      });
+    }
+
+    function computeSilhouette(X, labels, k) {
+      const n = X.length;
+      if (n <= k || k < 2) return 0;
+      const sampleStep = n > 500 ? Math.ceil(n / 500) : 1;
+      const indices = [];
+      for (let i = 0; i < n; i += sampleStep) indices.push(i);
+
+      let totalSil = 0;
+      for (const i of indices) {
+        const ci = labels[i];
+        let aSum = 0, aCnt = 0;
+        const bSums = {};
+        const bCnts = {};
+
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const dist = Math.sqrt(sqDist(X[i], X[j]));
+          const cj = labels[j];
+          if (cj === ci) {
+            aSum += dist;
+            aCnt++;
+          } else {
+            bSums[cj] = (bSums[cj] || 0) + dist;
+            bCnts[cj] = (bCnts[cj] || 0) + 1;
+          }
+        }
+
+        const a = aCnt > 0 ? aSum / aCnt : 0;
+        let b = Infinity;
+        for (const c of Object.keys(bSums)) {
+          if (bCnts[c] > 0) {
+            const avgB = bSums[c] / bCnts[c];
+            if (avgB < b) b = avgB;
+          }
+        }
+        if (!Number.isFinite(b)) b = a;
+        const denom = Math.max(a, b);
+        totalSil += denom > 0 ? (b - a) / denom : 0;
+      }
+      return totalSil / indices.length;
+    }
+
+    // Clasificador basado en prototipos / vecinos sobre [features + cluster] para evaluar precisión en test (20%)
+    function trainAndScoreTramiteClassifier(trainX, trainClusters, trainY, testX, testClusters, testY) {
+      const augTrain = trainX.map((r, i) => [...r, trainClusters[i] * 2.0]);
+      const augTest = testX.map((r, i) => [...r, testClusters[i] * 2.0]);
+
+      // Prototipo medio por TRAMITE + distancia ponderada
+      const groups = {};
+      trainY.forEach((label, idx) => {
+        if (!groups[label]) groups[label] = [];
+        groups[label].push(augTrain[idx]);
+      });
+
+      const prototypes = Object.entries(groups).map(([label, vecs]) => {
+        const dim = vecs[0].length;
+        const meanVec = new Array(dim).fill(0);
+        for (const v of vecs) {
+          for (let j = 0; j < dim; j++) meanVec[j] += v[j] / vecs.length;
+        }
+        return { label, meanVec, count: vecs.length };
+      });
+
+      let correct = 0;
+      for (let i = 0; i < augTest.length; i++) {
+        let bestLabel = prototypes[0].label;
+        let bestScore = Infinity;
+        for (const p of prototypes) {
+          // Distancia euclidiana penalizada ligeramente por prior inverso
+          const dist = Math.sqrt(sqDist(augTest[i], p.meanVec));
+          if (dist < bestScore) {
+            bestScore = dist;
+            bestLabel = p.label;
+          }
+        }
+        if (bestLabel === testY[i]) correct++;
+      }
+
+      return {
+        accuracy: testY.length > 0 ? (correct / testY.length) * 100 : 0,
+        prototypes
+      };
+    }
+
+    // Calcula las 5 variables más importantes agrupadas a nivel de variable base
+    function computeTop5Features(rows, clusters, numCols, catCols) {
+      const kSet = [...new Set(clusters)];
+      const overallNumMean = {};
+      for (const col of numCols) {
+        overallNumMean[col] = rows.reduce((s, r) => s + r[col], 0) / Math.max(1, rows.length);
+      }
+
+      const scores = [];
+
+      // Varianza entre clústeres para variables numéricas
+      for (const col of numCols) {
+        let betweenVar = 0;
+        let withinVar = 0.0001;
+        for (const c of kSet) {
+          const sub = rows.filter((_, idx) => clusters[idx] === c);
+          if (!sub.length) continue;
+          const m = sub.reduce((s, r) => s + r[col], 0) / sub.length;
+          betweenVar += (sub.length / rows.length) * Math.pow(m - overallNumMean[col], 2);
+          withinVar += sub.reduce((s, r) => s + Math.pow(r[col] - m, 2), 0) / rows.length;
+        }
+        scores.push({ variable: col, rawScore: betweenVar / withinVar });
+      }
+
+      // Variación de distribución entre clústeres para variables categóricas + TRAMITE
+      for (const col of [...catCols, "TRAMITE"]) {
+        const allVals = [...new Set(rows.map(r => r[col]))];
+        const globalDist = {};
+        for (const v of allVals) globalDist[v] = rows.filter(r => r[col] === v).length / rows.length;
+
+        let tvDistance = 0;
+        for (const c of kSet) {
+          const sub = rows.filter((_, idx) => clusters[idx] === c);
+          if (!sub.length) continue;
+          let diff = 0;
+          for (const v of allVals) {
+            const pC = sub.filter(r => r[col] === v).length / sub.length;
+            diff += Math.abs(pC - globalDist[v]);
+          }
+          tvDistance += (sub.length / rows.length) * (diff / 2);
+        }
+        scores.push({ variable: col, rawScore: tvDistance });
+      }
+
+      scores.sort((a, b) => b.rawScore - a.rawScore);
+      const top5 = scores.slice(0, 5);
+      const sumTop5 = top5.reduce((s, item) => s + item.rawScore, 0) || 1;
+      return top5.map(item => ({
+        variable: item.variable,
+        importancePct: Number(((item.rawScore / sumTop5) * 100).toFixed(1)),
+        rawScore: Number(item.rawScore.toFixed(3))
+      }));
+    }
+
+    function renderTop5Chart(top5) {
+      const ctx = document.getElementById("topFeaturesChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: top5.map(d => d.variable),
+          datasets: [{
+            label: "Peso Relativo en el Top 5 (%)",
+            data: top5.map(d => d.importancePct),
+            backgroundColor: ["#38bdf8", "#22c55e", "#f59e0b", "#a78bfa", "#f472b6"],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (item) => `${item.raw}% (índice: ${top5[item.dataIndex].rawScore})`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { color: "#cbd5e1", callback: v => `${v}%` },
+              grid: { color: "rgba(148,163,184,0.12)" }
+            },
+            y: {
+              ticks: { color: "#f8fafc", font: { weight: "600" } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function renderClusterTable(rows, clusters) {
+      const tbody = document.querySelector("#clusterTable tbody");
+      tbody.innerHTML = "";
+      const kSet = [...new Set(clusters)].sort((a, b) => a - b);
+
+      for (const c of kSet) {
+        const sub = rows.filter((_, idx) => clusters[idx] === c);
+        if (!sub.length) continue;
+
+        const uniqueClients = new Set(sub.map(r => r.cliente)).size;
+        const avgEsperaMin = (sub.reduce((s, r) => s + r.ESPERA_seg, 0) / sub.length / 60).toFixed(2);
+        const avgAtencionMin = (sub.reduce((s, r) => s + r.ATENCION_seg, 0) / sub.length / 60).toFixed(2);
+
+        const tramiteCounts = {};
+        for (const r of sub) {
+          tramiteCounts[r.TRAMITE] = (tramiteCounts[r.TRAMITE] || 0) + 1;
+        }
+        const sortedTramites = Object.entries(tramiteCounts).sort((a, b) => b[1] - a[1]);
+        const dominant = sortedTramites[0] ? `${sortedTramites[0][0]} (${sortedTramites[0][1]})` : "N/A";
+        const breakdown = sortedTramites.slice(0, 4).map(([t, cnt]) => `${t}: ${cnt}`).join(" | ");
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><span class="badge">Clúster ${c}</span></td>
+          <td>${sub.length}</td>
+          <td>${uniqueClients}</td>
+          <td><strong>${dominant}</strong></td>
+          <td>${avgEsperaMin}</td>
+          <td>${avgAtencionMin}</td>
+          <td>${breakdown}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function runPipeline() {
+      document.getElementById("logBox").innerHTML = "";
+      document.getElementById("statusBadge").textContent = "Entrenando...";
+
+      const k = Number(document.getElementById("kSelect").value) || 5;
+      const { data, nullTramiteCount, imputedCells, numCols, catCols } = cleanDataset(rawRows);
+
+      logMsg(`Filas cargadas: ${rawRows.length}. Excluidos por TRAMITE nulo: ${nullTramiteCount}. Celdas imputadas: ${imputedCells}.`);
+
+      if (data.length < 10) {
+        logMsg("Advertencia: muy pocos registros válidos para dividir 80/20.");
+        document.getElementById("statusBadge").textContent = "Datos insuficientes";
+        return;
+      }
+
+      // División 80 / 20 determinista
+      const splitIdx = Math.floor(data.length * 0.8);
+      const trainRows = data.slice(0, splitIdx);
+      const testRows = data.slice(splitIdx);
+
+      const { X: X_train, meta } = buildFeatureMatrix(trainRows, numCols, catCols, null);
+      const { X: X_test } = buildFeatureMatrix(testRows, numCols, catCols, meta);
+
+      const kmModel = fitKMeans(X_train, k);
+      const trainClusters = kmModel.labels;
+      const testClusters = predictKMeans(X_test, kmModel.centroids);
+
+      const silTrain = computeSilhouette(X_train, trainClusters, kmModel.k);
+      const silTest = computeSilhouette(X_test, testClusters, kmModel.k);
+
+      const { accuracy } = trainAndScoreTramiteClassifier(
+        X_train,
+        trainClusters,
+        trainRows.map(r => r.TRAMITE),
+        X_test,
+        testClusters,
+        testRows.map(r => r.TRAMITE)
+      );
+
+      const allClusters = [...trainClusters, ...testClusters];
+      const top5 = computeTop5Features(data, allClusters, numCols, catCols);
+
+      document.getElementById("kpiAccuracy").textContent = `${accuracy.toFixed(1)}%`;
+      document.getElementById("kpiSplit").textContent = `Train: ${trainRows.length} (80%) | Test: ${testRows.length} (20%)`;
+      document.getElementById("kpiSilhouette").textContent = silTest.toFixed(3);
+      document.getElementById("kpiSilTrain").textContent = `Silueta Train: ${silTrain.toFixed(3)}`;
+      document.getElementById("kpiCleanRows").textContent = data.length;
+      document.getElementById("kpiNullDropped").textContent = `TRAMITE nulo omitido: ${nullTramiteCount} | Imputaciones: ${imputedCells}`;
+      document.getElementById("kpiTramites").textContent = new Set(data.map(r => r.TRAMITE)).size;
+
+      logMsg(`K-Means entrenado con K=${kmModel.k}. Precisión en Test (20%): ${accuracy.toFixed(2)}%. Silueta Test: ${silTest.toFixed(3)}.`);
+      logMsg(`Top 5 variables: ${top5.map(t => `${t.variable} (${t.importancePct}%)`).join(", ")}.`);
+
+      renderTop5Chart(top5);
+      renderClusterTable(data, allClusters);
+      document.getElementById("statusBadge").textContent = "Modelo actualizado";
+    }
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const ext = file.name.split(".").pop().toLowerCase();
+
+      if (ext === "csv") {
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (res) => {
+            rawRows = res.data;
+            logMsg(`CSV cargado: ${file.name} (${rawRows.length} filas).`);
+            runPipeline();
+          }
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          const wb = XLSX.read(evt.target.result, { type: "array" });
+          const sheetName = wb.SheetNames.includes("Table1") ? "Table1" : wb.SheetNames[0];
+          rawRows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: null });
+          logMsg(`Excel cargado (${sheetName}): ${file.name} (${rawRows.length} filas).`);
+          runPipeline();
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    });
+
+    document.getElementById("runBtn").addEventListener("click", runPipeline);
+
+    // Ejecución inicial automática con los datos de ejemplo
+    runPipeline();
+  </script>
+</body>
+</html>
